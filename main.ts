@@ -1,10 +1,11 @@
-// Emberfall Duels — an original trick-taking card game (Node 22, standard library only).
+// Ashen Ascent — an original deck-building card roguelike (Node 22, standard library only).
 // The game is this directory's game/ folder: plain static files a desktop browser loads
 // offline (game/index.html plus its ES module, no library, no network request). This
 // program hands it in: it copies game/ and screenshots/ from beside this file to /output
 // and writes /output/dossier.json, the summary the judge reads, with the vendored
-// make.fun library. Emberfall Duels: duel the Ember Sage Kael over trump tricks and
-// racing contracts — follow suit, spend flares to swing close tricks, first to 120.
+// make.fun library. Ashen Ascent: climb an 8-floor burning tower — energy-based creature
+// battles, a 1-of-3 card draft after every fight, relics, rest/forge/shrine paths, and
+// two phase bosses (the Hollow Saint, the Ashen Sovereign). HP and deck persist per run.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

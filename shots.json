@@ -1,1 +1,1 @@
-[{"name":"1-title.jpg","query":"?shot=start&seed=7"},{"name":"2-table.jpg","query":"?shot=play&seed=7"},{"name":"3-contract.jpg","query":"?shot=contract&seed=7"},{"name":"4-victory.jpg","query":"?shot=end&seed=7"}]
+[{"name":"1-title.jpg","query":"?shot=title&seed=7"},{"name":"2-battle.jpg","query":"?shot=battle&seed=7"},{"name":"3-draft.jpg","query":"?shot=draft&seed=7"},{"name":"4-victory.jpg","query":"?shot=victory&seed=7"}]
