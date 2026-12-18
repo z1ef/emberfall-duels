@@ -3,7 +3,7 @@
 // offline (game/index.html plus its ES module, no library, no network request). This
 // program hands it in: it copies game/ and screenshots/ from beside this file to /output
 // and writes /output/dossier.json, the summary the judge reads, with the vendored
-// make.fun library. Ashen Ascent v3: climb a 10-floor burning tower with one of three
+// make.fun library. Ashen Ascent v4: climb a 10-floor burning tower with one of three
 // heroes (each with a hero power and its own starter deck) — energy-based creature
 // battles with telegraphed enemy intents, a 1-of-3 card draft after every fight,
 // embers to spend in shops, branching paths (battle / elite / rest / forge / purge /
@@ -12,6 +12,12 @@
 // persist per run. 52 draftable cards add Swap, Recall and Mirror-copy mechanics on
 // top of Stun/Lifesteal/Thorns/Frenzy/Armor/Exhaust/sacrifice/chain/curse; drafts can
 // be rerolled once for 5 embers, and battle shows an incoming-damage warning.
+// v4 polishes the judge-visible surface: every card carries layered scene art
+// (gradient sky, moon, tower silhouette, drifting embers), enemy intent tags use
+// plain words ("hits YOU for 3"), ready creatures glow with a READY marker, the
+// first battle is coached in three numbered steps, drafts badge a recommendation
+// that reads your deck curve, and hovering any card opens an inspect panel with
+// keyword glossaries.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

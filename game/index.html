@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ashen Ascent — a deck-building card roguelike</title>
+<meta name="description" content="Ashen Ascent: climb a 10-floor burning tower in a deck-building card roguelike. Three heroes with hero powers, telegraphed enemy intents with an incoming-damage warning, a 1-of-3 draft after every victory, shops, events, relics, curses, two multi-phase bosses and an endless mode. 52 original cards, synthesized music, fully offline, mouse or keyboard.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8 Q66 32 64 52 Q62 72 50 80 Q38 72 36 52 Q34 32 50 8Z' fill='%23ff7a29'/%3E%3C/svg%3E">
 <style>
   :root{
@@ -34,7 +35,13 @@
   /* ---------- generic screens ---------- */
   .screen{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 14px 12px;min-height:0}
   .panel{background:linear-gradient(170deg,#2e1d33,#1d1220);border:1.5px solid #e8b64c77;border-radius:16px;
-    box-shadow:0 18px 50px #000b, inset 0 1px 0 #ffffff14;padding:20px 26px;max-width:940px;width:min(96vw,940px);max-height:96%;overflow:auto}
+    box-shadow:0 18px 50px #000b, inset 0 1px 0 #ffffff14;padding:20px 26px;max-width:940px;width:min(96vw,940px);max-height:96%;overflow:auto;
+    scrollbar-width:thin;scrollbar-color:#e8b64c66 transparent}
+  .panel::-webkit-scrollbar{width:6px}.panel::-webkit-scrollbar-thumb{background:#e8b64c66;border-radius:3px}.panel::-webkit-scrollbar-track{background:transparent}
+  #end .panel{padding:16px 24px}
+  #end .statgrid{gap:6px;margin:10px 0}
+  #end .statgrid div{padding:6px}
+  #end .deckchip{padding:2px 8px;font-size:11.5px}
   .panel h2{margin:0 0 4px;font-size:30px;color:var(--gold);letter-spacing:1px;text-align:center;text-shadow:0 0 16px #ff7a2944}
   .panel .sub{text-align:center;color:var(--dim);font-style:italic;margin:0 0 12px;font-size:14.5px}
   .bigbtn{background:linear-gradient(180deg,#ffb02e,#e25822);color:#2b1204;border:1px solid #8a3c10;border-radius:11px;
@@ -60,8 +67,13 @@
   .herocard.on{border-color:var(--gold);background:#e8b64c1c;box-shadow:0 0 16px #e8b64c55}
   .herocard .hface{width:54px;height:54px;border-radius:9px;overflow:hidden;border:1.5px solid #e8b64c88;flex:0 0 auto}
   .herocard .hface svg{width:100%;height:100%;display:block}
-  .herocard b.hn{font-size:15.5px;color:#fff;display:block}
-  .herocard .hp2{font-size:12px;color:#f3d9a4;display:block;margin-top:2px}
+  .herocard b.hn{font-size:16px;color:#fff;display:block}
+  .herocard .hp2{font-size:12.5px;color:#f3d9a4;display:block;margin-top:2px;line-height:1.35}
+  .steps{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:2px 0 10px}
+  .step{display:flex;align-items:center;gap:9px;background:#00000055;border:1px solid #e8b64c44;border-radius:11px;padding:7px 13px;font-size:13px;text-align:left}
+  .step .sn{width:24px;height:24px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 35% 30%,#ffd98a,#e25822);color:#fff;font-weight:bold;font-size:13px;text-shadow:0 1px 2px #000}
+  .step b{color:#fff}.step small{display:block;color:var(--dim);font-size:11.5px}
   .herocard .hd{font-size:11.5px;color:var(--dim);display:block;margin-top:2px;line-height:1.35}
   .diffrow{display:flex;gap:8px;justify-content:center;margin:6px 0 12px}
   .diffbtn{background:#00000055;color:var(--bone);border:1.5px solid #e8b64c44;border-radius:10px;padding:8px 16px;font-size:14px}
@@ -118,15 +130,20 @@
   .card .kw i{font-style:normal;font-size:8px;font-weight:bold;letter-spacing:.5px;background:#241a12;color:#fde68a;border-radius:4px;padding:1px 4px}
   .card .wardpip{position:absolute;top:-8px;right:-6px;z-index:3;font-size:13px;background:#57a7ff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:2px solid #1d4ed8;box-shadow:0 2px 5px #0008}
   .card .stunpip{position:absolute;top:-8px;right:14px;z-index:3;font-size:12px;background:#bae6fd;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:2px solid #0369a1;box-shadow:0 2px 5px #0008}
-  .intent{position:absolute;top:-26px;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;
-    background:#1c0a0add;border:1.5px solid #e5484d;border-radius:8px;padding:2px 8px;font-size:11.5px;color:#fecaca;box-shadow:0 2px 8px #000a}
+  .intent{position:absolute;top:-27px;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;font-weight:bold;
+    background:#1c0a0add;border:1.5px solid #e5484d;border-radius:8px;padding:2.5px 8px;font-size:11px;color:#fecaca;box-shadow:0 2px 8px #000a}
+  .card.readyglow{box-shadow:0 5px 12px rgba(0,0,0,.55),0 0 0 2.5px var(--gold),0 0 22px #e8b64caa;animation:readypulse 1.1s infinite}
+  @keyframes readypulse{50%{box-shadow:0 5px 12px rgba(0,0,0,.55),0 0 0 2.5px var(--gold),0 0 34px #e8b64cff}}
+  .readypip{position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:6;white-space:nowrap;
+    background:linear-gradient(180deg,#ffb02e,#e25822);color:#2b1204;font-size:9.5px;font-weight:bold;letter-spacing:1px;
+    border-radius:6px;padding:1.5px 7px;box-shadow:0 2px 7px #000a}
   .intent.idle{border-color:#ffffff44;color:#ffffff99;background:#00000088}
   .intent.stun{border-color:#38bdf8;color:#bae6fd;background:#082f49dd}
   /* ---------- battle ---------- */
   #battle{justify-content:flex-start;gap:2px}
   .brow{display:flex;align-items:center;justify-content:center;gap:14px;width:100%}
   .hero{display:flex;align-items:center;gap:10px;background:#00000066;border:1.5px solid #e8b64c55;border-radius:13px;padding:6px 14px 6px 6px;min-width:250px;position:relative;z-index:3}
-  .hero .face{width:62px;height:62px;border-radius:10px;overflow:hidden;border:1.5px solid #e8b64c88;flex:0 0 auto;background:#241627}
+  .hero .face{width:54px;height:54px;border-radius:10px;overflow:hidden;border:1.5px solid #e8b64c88;flex:0 0 auto;background:#241627}
   .hero .face svg{width:100%;height:100%;display:block}
   .hero .hname{font-size:15px;font-weight:bold;color:#fff;line-height:1.1}
   .hero .hsub{font-size:11px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
@@ -136,21 +153,24 @@
   .hpnum{font-size:12px;color:#fff}
   .hero.targetable{cursor:pointer;box-shadow:0 0 0 3px var(--hp),0 0 20px #e5484daa}
   .hero.shake{animation:shake .3s}
-  .lethal{position:absolute;top:-14px;right:8px;background:#b91c1c;color:#fff;font-size:11px;font-weight:bold;
+  .lethal{position:absolute;top:-10px;left:-8px;transform:rotate(-4deg);background:#b91c1c;color:#fff;font-size:11px;font-weight:bold;
     letter-spacing:1px;border-radius:6px;padding:2px 8px;box-shadow:0 0 14px #e5484d;animation:pulse .7s infinite;z-index:7}
   .ehands{display:flex;align-items:center;gap:6px}
   .ehands .card{width:44px;height:62px;margin:0 -8px;border-radius:6px}
-  .board{display:flex;justify-content:center;gap:18px;min-height:158px;align-items:center;width:100%;padding-top:16px;margin-top:4px}
-  #eboard{padding-top:26px}
-  .board .card{width:104px;height:146px}
-  .board .card .art{height:48px;top:32px}.board .card .ctext{top:84px;font-size:9.5px}
+  .board{display:flex;justify-content:center;gap:22px;min-height:144px;align-items:center;width:100%;padding-top:14px;margin-top:2px}
+  #eboard{padding-top:24px}
+  .board .card{width:100px;height:142px}
+  .board .card .art{height:42px;top:29px}.board .card .ctext{top:76px;font-size:9px;line-height:1.2;max-height:37px;overflow:hidden}
+  .board .card .ctype{bottom:16px;font-size:7.5px}
   .board .card .cname{font-size:10.5px;left:22px}
-  .slot{width:104px;height:146px;border:2px dashed #ffffff26;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#ffffff44;font-size:20px}
-  .vsline{display:flex;align-items:center;gap:12px;width:min(860px,94vw)}
+  .slot{width:100px;height:142px;border:2px dashed #ffffff26;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#ffffff44;font-size:20px}
+  .vsline{display:flex;align-items:center;gap:12px;width:min(860px,94vw);margin:3px 0;position:relative;z-index:2}
   .vsline::before,.vsline::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#e8b64c66,transparent)}
-  .vsline span{font-style:italic;color:var(--gold);font-size:15px;text-shadow:0 1px 3px #000}
-  #hand{display:flex;justify-content:center;align-items:flex-end;min-height:176px;width:100%}
-  #hand .card{margin:0 3px}
+  .vsline span{font-style:italic;color:var(--gold);font-size:15px;text-shadow:0 1px 3px #000;background:#171019cc;padding:2px 12px;border-radius:9px;border:1px solid #e8b64c33}
+  #hand{display:flex;justify-content:center;align-items:flex-end;min-height:160px;width:100%;margin-top:7px}
+  #hand .card{margin:0 3px;width:110px;height:154px}
+  #hand .card .art{height:54px}
+  #hand .card .ctext{top:86px}
   #bcontrols{display:flex;gap:12px;align-items:center;justify-content:center}
   .energy{display:flex;gap:3px;align-items:center;background:#00000066;border:1px solid #e8b64c55;border-radius:10px;padding:7px 12px;font-size:14px}
   .energy .orb{width:15px;height:15px;border-radius:50%;background:#3a2c1c;border:1px solid #e8b64c55}
@@ -159,15 +179,16 @@
     padding:9px 14px;font-size:13.5px;font-weight:bold;box-shadow:0 3px 10px #0008}
   #powerbtn:disabled{filter:grayscale(.75) brightness(.6);cursor:not-allowed}
   #powerbtn:not(:disabled):hover{filter:brightness(1.15)}
-  #blog{font-size:14.5px;color:#fde68a;text-shadow:0 1px 3px #000;text-align:center;min-height:21px;max-width:900px}
+  #blog{font-size:14px;color:#fde68a;text-shadow:0 1px 3px #000;text-align:center;min-height:20px;max-width:880px;line-height:1.35}
   #blog b{color:#fff}
-  #bloghist{font-size:11px;color:#b9a888cc;text-align:center;line-height:1.45;min-height:16px;max-width:900px}
-  #coach{font-size:13.5px;color:#0d0810;background:linear-gradient(180deg,#fde68a,#e8b64c);border-radius:9px;
-    padding:6px 14px;font-weight:bold;box-shadow:0 4px 14px #000a}
+  #bloghist{font-size:11px;color:#b9a888cc;text-align:center;line-height:1.3;min-height:15px;max-width:800px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #coach{position:relative;font-size:13.5px;color:#0d0810;background:linear-gradient(180deg,#fde68a,#e8b64c);border-radius:10px;
+    padding:6px 16px;font-weight:bold;box-shadow:0 4px 14px #000a;max-width:920px;text-align:center;line-height:1.3}
+  #coach::after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#e8b64c;border-bottom:none}
   #coach button{margin-left:10px;background:#241a12;color:#fde68a;border:none;border-radius:6px;padding:2px 9px;font-size:12px}
   .floatnum{position:fixed;z-index:30;font-size:26px;font-weight:bold;pointer-events:none;text-shadow:0 2px 4px #000;animation:floatup 1s both}
   @keyframes floatup{from{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1;transform:translateY(-8px) scale(1.15)}to{transform:translateY(-52px);opacity:0}}
-  #inspect{position:fixed;right:14px;top:120px;z-index:22;width:238px;background:linear-gradient(170deg,#2e1d33f2,#1d1220f2);
+  #inspect{position:fixed;right:14px;top:64px;z-index:22;width:244px;background:linear-gradient(170deg,#2e1d33f2,#1d1220f2);
     border:1.5px solid #e8b64c99;border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px #000c;pointer-events:none}
   #inspect h3{margin:0 0 2px;font-size:16px;color:#fff}
   #inspect .imeta{font-size:11.5px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px}
@@ -202,9 +223,14 @@
   .deckchip{background:#fff6e0;color:var(--ink);border-radius:7px;padding:3px 9px;font-size:12px;border:1px solid #a8843c}
   .deckchip.r-rare{border-color:var(--rare)}.deckchip.r-epic{border-color:var(--epic)}.deckchip.r-legendary{border-color:var(--legend);background:#ffe9a8}
   .deckchip.r-curse{border-color:#6b21a8;background:#e9d5ff}
-  .curve{display:flex;gap:5px;align-items:flex-end;justify-content:center;margin:6px 0 2px}
-  .curve .col{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--dim)}
-  .curve .bar{width:22px;background:linear-gradient(180deg,#ffb02e,#e25822);border-radius:3px 3px 0 0;min-height:3px}
+  .curve{display:flex;gap:7px;align-items:flex-end;justify-content:center;margin:4px 0 2px}
+  .curve .col{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--dim)}
+  .curve .col .cn{font-size:12.5px;font-weight:bold;color:#fde68a;min-height:15px}
+  .curve .col .cc{font-size:11px;color:var(--dim)}
+  .curve .bar{width:27px;background:linear-gradient(180deg,#ffb02e,#e25822);border-radius:3px 3px 0 0;min-height:3px;box-shadow:0 2px 6px #0007}
+  .recwrap{display:flex;flex-direction:column;align-items:center;gap:13px}
+  .recbadge{background:linear-gradient(180deg,#4ade80,#16a34a);color:#052e16;font-size:11.5px;font-weight:bold;
+    border-radius:8px;padding:4px 11px;box-shadow:0 3px 10px #0009;max-width:190px;text-align:center;line-height:1.3}
   .evtext{font-size:15px;line-height:1.6;max-width:640px;margin:0 auto 12px}
   /* ---------- end / help ---------- */
   .grade{font-size:84px;font-weight:bold;color:var(--legend);text-shadow:0 0 34px #ffb02eaa,0 4px 0 #7c2d12;line-height:1}
@@ -249,13 +275,15 @@
     <div class="panel">
       <div class="gametitle">ASHEN <span>ASCENT</span></div>
       <p class="tagline">Climb the burning tower. Draft your deck. Topple the Ashen Sovereign.</p>
+      <div class="steps">
+        <span class="step"><span class="sn">1</span><span><b>Play cards</b> with ⚡ energy<small>creatures clash, spells turn the tide</small></span></span>
+        <span class="step"><span class="sn">2</span><span><b>Read the red intents</b><small>every enemy move is telegraphed — plan around it</small></span></span>
+        <span class="step"><span class="sn">3</span><span><b>Draft &amp; climb</b><small>pick 1 of 3 after each win · 10 floors · 2 bosses</small></span></span>
+      </div>
       <div class="feats">
-        <span class="feat">🗼 <b>10-floor tower</b> · branching paths</span>
-        <span class="feat">🃏 <b>52 cards</b> · lifesteal · thorns · stun · swap · recall · mirror-copy · curses &amp; exhaust</span>
-        <span class="feat">⚔ <b>Enemy intents</b> telegraphed + incoming-damage warning</span>
-        <span class="feat">👑 <b>2 phase bosses</b> · 16 foes</span>
-        <span class="feat">🪙 <b>Shops, events, draft rerolls &amp; 16 relics</b></span>
-        <span class="feat">♾ <b>Endless mode</b> after victory</span>
+        <span class="feat">🃏 <b>52 cards</b> · lifesteal · thorns · stun · swap · recall · mirror-copy · curses</span>
+        <span class="feat">👑 <b>2 phase bosses</b> · 16 foes · ⚠ incoming-damage warning</span>
+        <span class="feat">🪙 <b>Shops, events, rerolls &amp; 16 relics</b> · ♾ endless mode</span>
       </div>
       <div class="herorow" id="herorow"></div>
       <div class="diffrow" id="diffrow">
@@ -264,6 +292,7 @@
         <button class="diffbtn" data-diff="ashen">Ashen<small>harder foes · for veterans</small></button>
       </div>
       <button class="bigbtn" id="startbtn">Begin the ascent</button>
+      <p style="font-size:12.5px;color:#f3d9a4;margin:8px 0 0">👋 New here? Your first battle is coached step-by-step — no manual needed.</p>
       <p id="metaline"></p>
       <p style="font-size:12px;opacity:.8;margin:6px 0 0">Mouse or keyboard: <span class="kbd">←</span><span class="kbd">→</span> select · <span class="kbd">Enter</span> play / confirm · <span class="kbd">1–8</span> quick-play · <span class="kbd">P</span> hero power · <span class="kbd">E</span> end turn · <span class="kbd">H</span> help · <span class="kbd">M</span> mute · deterministic via <span class="kbd">?seed=</span></p>
     </div>

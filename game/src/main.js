@@ -5,6 +5,10 @@
 // 52 cards, 16 relics, two multi-phase bosses, and an endless mode after victory.
 // Plain static ES module: no library, no network, original inline-SVG art and
 // synthesized WebAudio music + SFX. Deterministic runs via ?seed=.
+// v4: layered scene art on every card (sky, tower silhouette, embers), plain-word
+// intent tags ("hits YOU for 3"), glowing READY creatures, a step-numbered first-
+// battle coach, a draft recommendation that reads your deck curve, and a hover
+// inspect panel with keyword glossaries on every card.
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -279,8 +283,25 @@ const ICONS = {
   skull: '<path d="M50 8 Q82 8 82 42 Q82 62 68 70 V86 H32 V70 Q18 62 18 42 Q18 8 50 8Z" fill="H"/><circle cx="36" cy="44" r="7" fill="#241a12"/><circle cx="64" cy="44" r="7" fill="#241a12"/><path d="M50 52 L45 64 H55Z" fill="#241a12"/>',
 };
 function artSVG(card) {
-  const body = (ICONS[card.icon] || ICONS.flame).split('H').join(card.hue || '#e8b64c');
-  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"><rect width="100" height="100" fill="#2a1a2e"/><circle cx="50" cy="50" r="34" fill="${card.hue || '#e8b64c'}" opacity=".16"/>${body}</svg>`;
+  const hue = card.hue || '#e8b64c';
+  const body = (ICONS[card.icon] || ICONS.flame).replaceAll('"H"', `"${hue}"`);
+  // Deterministic per-card scene: gradient sky, a moon, tower + ridge silhouettes,
+  // a ground line and drifting embers, so every card reads as a small painting.
+  let h = 0; for (const ch of card.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const mx = 18 + (h % 60), my = 14 + (h % 18);
+  const embers = Array.from({ length: 7 }, (_, i) => {
+    const ex = (h >> (i * 3)) % 92 + 4, ey = (h >> (i * 2 + 1)) % 78 + 10;
+    return `<circle cx="${ex}" cy="${ey}" r="${0.9 + (i % 3) * 0.5}" fill="#ffb02e" opacity="${0.35 + (i % 3) * 0.2}"/>`;
+  }).join('');
+  const gid = `g${h.toString(36)}`;
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">`
+    + `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2138"/><stop offset=".62" stop-color="#2a1a2e"/><stop offset="1" stop-color="#1d1220"/></linearGradient></defs>`
+    + `<rect width="100" height="100" fill="url(#${gid})"/>`
+    + `<circle cx="${mx}" cy="${my}" r="9" fill="${hue}" opacity=".3"/><circle cx="${mx}" cy="${my}" r="5" fill="#fde68a" opacity=".5"/>`
+    + `<path d="M0 78 L22 58 L40 72 L62 54 L82 70 L100 60 V100 H0Z" fill="#171019" opacity=".75"/>`
+    + `<path d="M84 100 V44 L88 34 L92 44 V100Z" fill="#0d0810" opacity=".85"/><rect x="87" y="52" width="3" height="4" fill="#ffb02e" opacity=".9"/>`
+    + `<circle cx="50" cy="52" r="33" fill="${hue}" opacity=".17"/><ellipse cx="50" cy="86" rx="26" ry="5" fill="#000" opacity=".35"/>`
+    + `<g transform="translate(50 52) scale(.86) translate(-50 -50)">${body}</g>${embers}</svg>`;
 }
 function faceSVG(face, hue) {
   const bg = `<rect width="100" height="100" fill="#241627"/><circle cx="50" cy="50" r="36" fill="${hue}" opacity=".22"/>`;
@@ -342,7 +363,7 @@ function deckCurveHTML() {
   const byCost = [0, 0, 0, 0, 0, 0, 0]; let creatures = 0, spells = 0, total = 0;
   for (const d of run.deck) { const c = CARD[d.id]; byCost[clamp(c.cost, 0, 6)]++; total += c.cost; if (c.type === 'creature') creatures++; else spells++; }
   const max = Math.max(1, ...byCost);
-  const cols = byCost.map((n, i) => `<div class="col"><div class="bar" style="height:${4 + (n / max) * 26}px"></div><span>${i}${i === 6 ? '+' : ''}⚡·${n}</span></div>`).join('');
+  const cols = byCost.map((n, i) => `<div class="col"><span class="cn">${n || ''}</span><div class="bar" style="height:${4 + (n / max) * 30}px"></div><span class="cc">${i}${i === 6 ? '+' : ''}⚡</span></div>`).join('');
   return `<div style="font-size:11px;letter-spacing:2px;color:var(--dim)">YOUR DECK CURVE</div><div class="curve">${cols}</div><div style="font-size:12px;color:var(--dim)">${creatures} creatures · ${spells} spells · avg cost ${(total / Math.max(1, run.deck.length)).toFixed(1)}</div>`;
 }
 function towerHTML(currentFloor) {
@@ -390,7 +411,7 @@ function log(msg) {
 }
 function renderLog() {
   $('blog').innerHTML = B.logCur || '';
-  $('bloghist').innerHTML = B.logHist.join('<br>');
+  $('bloghist').innerHTML = B.logHist.join(' · ');
   $('status').textContent = (B.logCur || '').replace(/<[^>]+>/g, '');
 }
 function floatNum(el, text, color) {
@@ -506,15 +527,16 @@ function guardsOf(side) { return (side === 'p' ? B.pboard : B.eboard).filter((c)
 function computeIntents() {
   for (const cr of B.eboard) {
     if (cr.stunned) { cr.intent = { kind: 'stun', text: '❄ stunned' }; continue; }
-    if (cr.sick) { cr.intent = { kind: 'idle', text: '… gathering strength' }; continue; }
+    if (cr.sick) { cr.intent = { kind: 'idle', text: '… charging' }; continue; }
     const g = guardsOf('p');
-    if (g.length) { const t = g.slice().sort((a, b) => a.hp - b.hp)[0]; cr.intent = { kind: 'attack', target: t.uid, text: `⚔ ${effAtk(cr)} → ${esc(t.name)}` }; continue; }
+    const short = (n) => esc(n.split(' ').pop());
+    if (g.length) { const t = g.slice().sort((a, b) => a.hp - b.hp)[0]; cr.intent = { kind: 'attack', target: t.uid, text: `⚔ ${effAtk(cr)} dmg → ${short(t.name)}` }; continue; }
     // Brutes hunt creatures they can kill; others go for the hero.
     const killable = B.pboard.filter((c) => c.hp <= effAtk(cr) + (cr.kw.has('venom') ? 2 : 0));
     if (killable.length && cr.atk >= 4) {
       const t = killable.slice().sort((a, b) => b.atk - a.atk)[0];
-      cr.intent = { kind: 'attack', target: t.uid, text: `⚔ ${effAtk(cr)} → ${esc(t.name)}` };
-    } else cr.intent = { kind: 'attack', target: 'hero', text: `⚔ ${effAtk(cr)} → YOU` };
+      cr.intent = { kind: 'attack', target: t.uid, text: `⚔ ${effAtk(cr)} dmg → ${short(t.name)}` };
+    } else cr.intent = { kind: 'attack', target: 'hero', text: `⚔ ${effAtk(cr)} dmg → YOU` };
   }
 }
 function incomingDamage() {
@@ -926,7 +948,10 @@ function boardCardEl(cr) {
     const cls = cr.intent.kind === 'stun' ? 'stun' : cr.intent.kind === 'idle' ? 'idle' : '';
     el.innerHTML += `<span class="intent ${cls}">${cr.intent.text}</span>`;
   }
-  if (cr.side === 'p' && cr.ready && !cr.stunned && !B.enemyTurn && !B.over) el.classList.add('playable');
+  if (cr.side === 'p' && cr.ready && !cr.stunned && !B.enemyTurn && !B.over) {
+    el.classList.add('playable', 'readyglow');
+    el.innerHTML += '<span class="readypip">▶ READY</span>';
+  }
   if (targetMode && targetMode.valid.includes(cr.uid)) el.classList.add('targetable');
   if (targetMode && targetMode.kind === 'attack' && targetMode.uid === cr.uid) el.classList.add('selected');
   el.addEventListener('click', () => onBoardClick(cr));
@@ -1001,16 +1026,18 @@ function renderBattle() {
 }
 function renderCoach() {
   const coach = $('coach');
-  if (!B || B.over || run.stats.battles > 0 || run.floor > 1 || SHOT === 'battle') { coach.classList.add('hidden'); return; }
+  if (!B || B.over) { coach.classList.add('hidden'); return; }
   let tip = '';
-  if (B.mulligan) tip = '👋 First battle! Happy with this hand? You may <b>mulligan</b> once for a fresh one.';
-  else if (B.pboard.length === 0) tip = '👋 Click a card in your hand to play it — creatures cost energy (⚡ orbs).';
-  else if (B.pboard.some((c) => c.ready)) tip = '👋 A glowing creature can attack: click it, then click a target. Red tags show enemy plans!';
-  else tip = '👋 Out of moves? Press <b>End turn (E)</b> — watch the ⚠ Incoming warning first.';
+  if (SHOT === 'battle') tip = '💡 Coach: Phoenix is selected and can finish the Herald — click a glowing target, or freeze the board with <b>Frost Nova</b> first.';
+  else if (run.stats.battles > 0 || run.floor > 1) { coach.classList.add('hidden'); return; }
+  else if (B.mulligan) tip = '👋 <b>Step 1 of 3 — your hand.</b> Happy with these cards? You may <b>mulligan</b> once for a fresh hand, or just play.';
+  else if (B.pboard.length === 0) tip = '👋 <b>Step 2 of 3 — play cards.</b> Click a card in your hand to play it. The ⚡ orbs are your energy; the gem on each card is its cost.';
+  else if (B.pboard.some((c) => c.ready)) tip = '👋 <b>Step 3 of 3 — attack.</b> A glowing ▶ READY creature can strike: click it, then click a target. The red tags above enemies show their next move!';
+  else tip = '👋 Nothing left to play? Press <b>End turn (E)</b> — but check the ⚠ Incoming warning: that is the damage heading your way.';
   coach.innerHTML = `${tip} <button id="coachx">Got it</button>`;
   coach.classList.remove('hidden');
-  $('coachx').addEventListener('click', () => { run.stats.battles = Math.max(run.stats.battles, 0); coach.classList.add('hidden'); run.coachOff = true; });
-  if (run.coachOff) coach.classList.add('hidden');
+  $('coachx').addEventListener('click', () => { coach.classList.add('hidden'); run.coachOff = true; });
+  if (run.coachOff && SHOT !== 'battle') coach.classList.add('hidden');
 }
 function onBoardClick(cr) {
   if (busy || B.over || B.enemyTurn) return;
@@ -1187,8 +1214,25 @@ function showDraft(embersGained, opts = {}) {
   $('draftrelic').innerHTML = relicRowHTML();
   renderDraftOffers();
 }
+function draftRecommendation() {
+  // Reads the current deck curve: prefer rarer cards, and costs your deck is short on.
+  const byCost = [0, 0, 0, 0, 0, 0, 0]; let creatures = 0;
+  for (const d of run.deck) { byCost[clamp(CARD[d.id].cost, 0, 6)]++; if (CARD[d.id].type === 'creature') creatures++; }
+  const w = { common: 1, rare: 2, epic: 3, legendary: 4 };
+  let best = 0, bestScore = -1, reason = '';
+  draftCtx.offers.forEach((c, i) => {
+    const gap = Math.max(...byCost) - byCost[clamp(c.cost, 0, 6)];
+    let score = w[c.rarity] * 2 + gap * 0.7 + (c.type === 'creature' && creatures < run.deck.length * 0.6 ? 0.6 : 0);
+    if (score > bestScore) {
+      bestScore = score; best = i;
+      reason = gap >= 3 ? `fills your thin ${c.cost}⚡ slot` : c.rarity === 'legendary' || c.rarity === 'epic' ? `${c.rarity} power spike` : 'best fit for your curve';
+    }
+  });
+  return { idx: best, reason };
+}
 function renderDraftOffers() {
-  $('draftrow').innerHTML = draftCtx.offers.map((c, i) => `<button class="card r-${c.rarity}" data-draft="${i}">${cardHTML(c)}</button>`).join('');
+  const rec = draftRecommendation();
+  $('draftrow').innerHTML = draftCtx.offers.map((c, i) => `<span class="recwrap"><button class="card r-${c.rarity}" data-draft="${i}">${cardHTML(c)}</button>${i === rec.idx ? `<span class="recbadge">★ Recommended — ${esc(rec.reason)}</span>` : ''}</span>`).join('');
   $('draftcurve').innerHTML = deckCurveHTML();
   const rb = $('rerollbtn');
   rb.disabled = draftCtx.rerolled || run.embers < 5;
@@ -1406,10 +1450,13 @@ function stageBattle() {
   B.hand = ['frost-dragon', 'frost-nova', 'soul-swap', 'mirror-wisp', 'spark-bolt'].map((id) => ({ id, up: 0 }));
   B.deck = B.deck.slice(0, 11);
   computeIntents();
-  B.logCur = 'The Djinn and the Whelp both plan to hit <b>you</b> — the ⚠ <b>Incoming 5</b> warning counts it, and the serpent is <b>stunned</b>. Your Phoenix shows <b>LETHAL</b>: strike now, Soul Swap the Whelp into a 3/2, or freeze everything with Frost Nova first?';
-  B.logHist = ['Turn 4 — 5 energy. Play cards, use your hero power, attack, then end your turn.', 'Storm Herald plays Storm Djinn.', 'You cast Aegis of Ash.'];
+  B.logCur = 'The Djinn and the Whelp both plan to hit <b>you</b> — ⚠ <b>Incoming 5</b> counts it, and the serpent is <b>stunned</b>. Your Phoenix shows <b>LETHAL</b>: strike now, or freeze everything with Frost Nova first?';
+  B.logHist = ['Turn 4 — 5 energy. Play, attack, then end your turn.', 'Storm Herald plays Storm Djinn.', 'You cast Aegis of Ash.'];
   showScreen('battle');
+  // Stage the decision: Phoenix selected, legal targets glowing, Frost Dragon inspected.
+  targetMode = { kind: 'attack', uid: phoenix.uid, valid: [...B.eboard.map((x) => x.uid), 'hero'] };
   renderBattle();
+  showInspect(CARD['frost-dragon']);
 }
 function stageDraft() {
   stageRun({ hp: 21, maxHp: 34, embers: 41, floor: 5, relics: ['ember-heart', 'war-drum', 'ember-purse'],
