@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a trick-taking card duel</title>
+<style>
+  :root{
+    --felt:#14532d; --felt2:#0b3d20; --gold:#e8b64c; --gold2:#c9932f;
+    --ink:#1c1917; --paper:#fff7e6; --ember:#e25822; --tide:#2b7bbb; --grove:#3f9e4d; --star:#b8860b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#07130c;font-family:Georgia,'Times New Roman',serif;color:#f5edd8}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 38%,#1d6b3c 0%,var(--felt) 42%,var(--felt2) 78%,#06260f 100%)}
+  #app::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.45) 100%);pointer-events:none}
+  header{position:relative;z-index:3;display:flex;align-items:center;gap:14px;padding:10px 18px 4px}
+  h1.logo{font-size:26px;margin:0;letter-spacing:1px;color:var(--gold);text-shadow:0 2px 0 #00000055}
+  h1.logo small{display:block;font-size:11px;letter-spacing:3px;color:#d8c690;font-weight:normal}
+  .scores{margin-left:auto;display:flex;gap:10px;align-items:center}
+  .scorebox{background:#00000055;border:1px solid #e8b64c66;border-radius:10px;padding:6px 14px;text-align:center;min-width:118px}
+  .scorebox .who{font-size:11px;letter-spacing:2px;color:#d8c690}
+  .scorebox .pts{font-size:26px;font-weight:bold;color:#fff;line-height:1.05}
+  .scorebox .bar{height:5px;background:#00000066;border-radius:3px;margin-top:3px;overflow:hidden}
+  .scorebox .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--gold));width:0%;transition:width .6s}
+  .scorebox.foe .bar i{background:linear-gradient(90deg,#8b3a2a,#e25822)}
+  button{font-family:inherit;cursor:pointer}
+  .hbtn{background:#00000055;color:#f5edd8;border:1px solid #e8b64c66;border-radius:8px;padding:7px 12px;font-size:13px}
+  .hbtn:hover{background:#e8b64c33}
+  main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:2px 12px 8px;min-height:0}
+  .zone-label{font-size:11px;letter-spacing:3px;color:#cfe3b8;text-transform:uppercase;text-shadow:0 1px 2px #000}
+  .hand{display:flex;justify-content:center;min-height:118px;align-items:flex-end}
+  .hand.top{align-items:flex-start;min-height:96px}
+  .card{width:82px;height:116px;border-radius:9px;background:linear-gradient(160deg,#fffdf4,#f3e7c8);color:var(--ink);
+    border:1px solid #b8a06a;box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 0 0 3px #fffdf4,inset 0 0 0 4px #d9c48a;
+    margin:0 -9px;position:relative;transition:transform .18s,box-shadow .18s;flex:0 0 auto;user-select:none}
+  .card .corner{position:absolute;font-weight:bold;font-size:17px;line-height:1;text-align:center}
+  .card .corner.tl{top:5px;left:7px}.card .corner.br{bottom:5px;right:7px;transform:rotate(180deg)}
+  .card .corner small{display:block;font-size:13px}
+  .card .pip{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
+  .card .suitname{position:absolute;bottom:20px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:2px;text-transform:uppercase;opacity:.75}
+  .card[data-suit="ember"]{color:var(--ember)} .card[data-suit="tide"]{color:var(--tide)}
+  .card[data-suit="grove"]{color:var(--grove)} .card[data-suit="star"]{color:var(--star)}
+  .card.back{background:repeating-linear-gradient(45deg,#7c2d12 0 8px,#9a3412 8px 16px);border-color:#e8b64c;color:#fde68a}
+  .card.back .pip{font-size:34px;text-shadow:0 2px 4px #000}
+  .card.playable{cursor:pointer}
+  .card.playable:hover{transform:translateY(-14px);box-shadow:0 12px 20px rgba(0,0,0,.5),0 0 0 2px var(--gold)}
+  .card.selected{transform:translateY(-18px);box-shadow:0 14px 22px rgba(0,0,0,.55),0 0 0 3px var(--gold)}
+  .card.dim{filter:grayscale(.55) brightness(.72)}
+  .card.trump{box-shadow:0 4px 10px rgba(0,0,0,.45),0 0 0 2px var(--gold),inset 0 0 0 3px #fffdf4}
+  .card .flaretag{position:absolute;top:-9px;right:-6px;background:var(--ember);color:#fff;font-size:11px;font-weight:bold;
+    padding:2px 7px;border-radius:9px;box-shadow:0 2px 5px #0007;transform:rotate(6deg)}
+  .card.dealt{animation:deal .45s both}
+  @keyframes deal{from{transform:translateY(-40px) scale(.8);opacity:0}to{transform:none;opacity:1}}
+  #table{display:flex;align-items:center;gap:26px;min-height:150px}
+  .slot{width:92px;height:130px;border:2px dashed #ffffff33;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#ffffff55;font-size:11px;letter-spacing:2px}
+  .slot .card{margin:0}
+  #vs{font-size:22px;color:var(--gold);font-style:italic;text-shadow:0 2px 3px #000}
+  #trickinfo{text-align:center;font-size:14px;color:#fde68a;min-height:20px;text-shadow:0 1px 2px #000}
+  #midrow{display:flex;gap:18px;align-items:stretch;justify-content:center;width:100%}
+  #contracts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .contract{background:linear-gradient(170deg,#fff7e6,#f3e2b3);color:#3b2f12;border-radius:9px;padding:7px 12px;min-width:172px;
+    box-shadow:0 3px 8px #0006;border:1px solid #c9932f;position:relative}
+  .contract h3{margin:0 0 2px;font-size:13px}
+  .contract p{margin:0;font-size:11.5px;opacity:.85}
+  .contract .bonus{position:absolute;top:-8px;right:-6px;background:var(--gold);color:#3b2f12;font-weight:bold;font-size:12px;padding:2px 8px;border-radius:9px;box-shadow:0 2px 4px #0006}
+  .contract.done{opacity:.92}
+  .contract .stamp{position:absolute;inset:auto 6px 5px auto;font-weight:bold;font-size:12px;letter-spacing:1px;padding:2px 8px;border-radius:6px;transform:rotate(-7deg)}
+  .contract .stamp.you{background:#166534;color:#dcfce7}.contract .stamp.foe{background:#7f1d1d;color:#fee2e2}
+  #controls{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+  .bigbtn{background:linear-gradient(180deg,#f3c95c,#c9932f);color:#2b1d05;border:1px solid #8a6414;border-radius:10px;
+    padding:11px 26px;font-size:17px;font-weight:bold;box-shadow:0 4px 10px #0007}
+  .bigbtn:hover{filter:brightness(1.08)} .bigbtn:disabled{filter:grayscale(.7) brightness(.7);cursor:not-allowed}
+  .flarebtn{background:#00000055;color:#fda4af;border:1px solid #e25822aa;border-radius:10px;padding:10px 16px;font-size:14px}
+  .flarebtn.on{background:#e25822;color:#fff;box-shadow:0 0 12px #e2582288}
+  #message{font-size:16px;color:#fff;text-shadow:0 1px 3px #000;text-align:center;min-height:22px}
+  #trumpbadge{background:#00000055;border:1px solid #e8b64c66;border-radius:10px;padding:6px 14px;font-size:14px}
+  .overlay{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:rgba(3,12,6,.72);backdrop-filter:blur(2px)}
+  .panel{background:linear-gradient(170deg,#fff7e6,#f0dcab);color:#2b2110;border-radius:16px;max-width:640px;width:min(92vw,640px);
+    padding:28px 34px;box-shadow:0 18px 50px #000a;border:2px solid var(--gold2);text-align:center;max-height:92vh;overflow:auto}
+  .panel h2{margin:0 0 6px;font-size:38px;color:#7c2d12;letter-spacing:1px}
+  .panel h3{margin:16px 0 6px;color:#7c2d12}
+  .panel p{font-size:15px;line-height:1.55;text-align:left}
+  .panel .center{text-align:center}
+  .panel ul{text-align:left;font-size:14.5px;line-height:1.6;margin:6px 0;padding-left:22px}
+  .suits{display:flex;gap:10px;justify-content:center;margin:12px 0}
+  .suitcard{border-radius:9px;padding:8px 12px;background:#fffdf4;border:1px solid #cbb26f;font-size:13px;min-width:104px}
+  .suitcard b{font-size:22px;display:block}
+  .hidden{display:none!important}
+  #banner{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) rotate(-3deg);z-index:9;background:linear-gradient(180deg,#f3c95c,#c9932f);
+    color:#2b1d05;font-size:30px;font-weight:bold;padding:14px 34px;border-radius:12px;box-shadow:0 14px 34px #0009;border:2px solid #8a6414;text-align:center}
+  #banner small{display:block;font-size:15px;font-weight:normal}
+  #status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .kbd{background:#2b2110;color:#fde68a;border-radius:4px;padding:1px 6px;font-size:12px;font-family:monospace}
+  @media (max-width:900px){.card{width:64px;height:92px;margin:0 -11px}.card .pip{font-size:32px}h1.logo{font-size:20px}.scorebox{min-width:92px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="logo">🔥 EMBERFALL DUELS<small>TRICKS · TRUMP · CONTRACTS</small></h1>
+    <div class="scores">
+      <div class="scorebox"><div class="who">YOU</div><div class="pts" id="pscore">0</div><div class="bar"><i id="pbar"></i></div></div>
+      <div class="scorebox foe"><div class="who">KAEL, EMBER SAGE</div><div class="pts" id="ascore">0</div><div class="bar"><i id="abar"></i></div></div>
+      <button class="hbtn" id="helpbtn">How to play (H)</button>
+      <button class="hbtn" id="restartbtn">Restart (R)</button>
+    </div>
+  </header>
+  <main>
+    <div>
+      <div class="zone-label" style="text-align:center">Kael's hand · <span id="aflares">🔥🔥</span> flares</div>
+      <div class="hand top" id="ahand"></div>
+    </div>
+    <div id="contracts" aria-label="Round contracts"></div>
+    <div>
+      <div id="table">
+        <div class="slot" id="slot-foe">KAEL</div>
+        <div id="vs">vs</div>
+        <div class="slot" id="slot-you">YOU</div>
+      </div>
+      <div id="trickinfo"></div>
+    </div>
+    <div id="midrow">
+      <div id="trumpbadge">Trump: —</div>
+      <div id="controls">
+        <button class="flarebtn" id="flarebtn">🔥 Flare +3 (F)</button>
+        <button class="bigbtn" id="playbtn" disabled>Play card</button>
+      </div>
+      <div id="trumpbadge2" style="visibility:hidden">·</div>
+    </div>
+    <div id="message" role="status"></div>
+    <div>
+      <div class="hand" id="phand"></div>
+      <div class="zone-label" style="text-align:center;margin-top:2px">Your hand · <span id="pflares">🔥🔥</span> flares · click a card or use ← → + Enter</div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="title">
+  <div class="panel">
+    <h2>🔥 Emberfall Duels</h2>
+    <p class="center"><i>Out-trick Kael, the Ember Sage. First to <b>120 points</b> takes the duel.</i></p>
+    <div class="suits">
+      <div class="suitcard" style="color:#e25822"><b>🔥</b>Ember</div>
+      <div class="suitcard" style="color:#2b7bbb"><b>💧</b>Tide</div>
+      <div class="suitcard" style="color:#3f9e4d"><b>🌿</b>Grove</div>
+      <div class="suitcard" style="color:#b8860b"><b>✦</b>Star</div>
+    </div>
+    <ul>
+      <li>Each round you both get <b>7 cards</b> (ranks 1–9). One suit is <b>trump</b>.</li>
+      <li>Follow the led suit if you can. Highest trump — else highest led card — wins the trick and scores <b>both ranks added</b>.</li>
+      <li>Spend a <b>🔥 Flare</b> to add <b>+3</b> to your card (2 per round). Flares swing close tricks!</li>
+      <li>Race Kael to claim the round's <b>3 contracts</b> for bonus points.</li>
+    </ul>
+    <p class="center"><button class="bigbtn" id="startbtn">Begin the duel</button></p>
+    <p class="center" style="font-size:12px;opacity:.75">Mouse or keyboard: <span class="kbd">←</span><span class="kbd">→</span> choose · <span class="kbd">Enter</span> play · <span class="kbd">F</span> flare · <span class="kbd">H</span> help</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="help">
+  <div class="panel">
+    <h2>How to play</h2>
+    <h3>The duel</h3>
+    <p>Emberfall Duels is a two-player trick-taking game. A match is a series of rounds; the first duellist to <b>120 points</b> wins. Each round deals 7 cards from a 36-card deck (4 suits × ranks 1–9) and names a trump suit.</p>
+    <h3>Tricks</h3>
+    <ul>
+      <li>The trick leader plays any card. The other duellist <b>must follow suit</b> if they hold that suit.</li>
+      <li>Trump cards beat non-trump. Otherwise the higher card of the led suit wins.</li>
+      <li>The trick winner scores the <b>sum of both ranks</b> and leads the next trick.</li>
+    </ul>
+    <h3>Flares &amp; contracts</h3>
+    <ul>
+      <li>Each duellist holds <b>2 flares</b> per round. Attach one to your card for <b>+3 strength</b> — enough to steal a trick, wasted on a blowout.</li>
+      <li>Three <b>contracts</b> are posted each round (win tricks in a row, capture a 9, win with a 1…). The first duellist to meet one claims its bonus instantly.</li>
+    </ul>
+    <h3>Tips</h3>
+    <ul>
+      <li>Lead low trumps to draw Kael's high trumps early.</li>
+      <li>Save a 1 of trump — winning a trick with it pays a fat contract.</li>
+      <li>Count the 9s: capturing one is worth points <i>and</i> a contract.</li>
+    </ul>
+    <p class="center"><button class="bigbtn" id="helpclose">Back to the table</button></p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end">
+  <div class="panel">
+    <h2 id="endtitle">Victory!</h2>
+    <p class="center" id="endsub"></p>
+    <p class="center" id="endstats" style="font-size:15px"></p>
+    <p class="center"><button class="bigbtn" id="againbtn">Duel again</button></p>
+  </div>
+</div>
+
+<div id="banner" class="hidden"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
